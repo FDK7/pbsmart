@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PBSmart">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f3f5f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121715" media="(prefers-color-scheme: dark)">
+<title>PBSmart</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<section id="s-dbs" class="schirm" hidden>
+  <header><button class="zurueck" id="dbs-zurueck">Zurück</button><h1>Datenbanken</h1></header>
+  <main>
+    <div id="dbs-liste"></div>
+    <button class="haupt" id="laden">Datenbank laden</button>
+    <p class="hinweis">Wähle die <b>.pb</b>-Datei. Gibt es daneben eine gleichnamige <b>.log</b>-Datei, wähle beide zusammen aus, denn neue Änderungen stehen oft nur dort.</p>
+    <p class="hinweis">Zum Aktualisieren lädst du dieselbe Datei erneut. Die App liest nur, dein Original bleibt unverändert. Deine Daten bleiben auf diesem Gerät.</p>
+    <p class="hinweis" id="installieren" hidden><b>Offline nutzen:</b> In Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen. Lade die Datenbank erst danach in der installierten App, denn sie hat einen eigenen Speicher.</p>
+  </main>
+</section>
+
+<section id="s-liste" class="schirm" hidden>
+  <header class="suchkopf">
+    <div class="zeile"><button id="db-knopf" class="dbname"></button><button id="ansicht-knopf" class="schlicht">Ansicht</button></div>
+    <input id="suche" type="search" placeholder="Suchen" aria-label="Suchen" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div class="wahl">
+      <select id="tabelle" aria-label="Tabelle"></select>
+      <select id="feld" aria-label="Suchen in"></select>
+      <select id="filter" aria-label="Filter"></select>
+      <select id="sortierung" aria-label="Sortierung"></select>
+    </div>
+  </header>
+  <main id="liste-main">
+    <p id="anzahl" class="anzahl" role="status"></p>
+    <ul id="treffer"></ul>
+    <div id="mehr"></div>
+  </main>
+</section>
+
+<section id="s-satz" class="schirm" hidden>
+  <header><button class="zurueck" id="satz-zurueck">Treffer</button><span id="satz-pos" class="pos"></span>
+    <span class="blaettern"><button id="vor" aria-label="Voriger Treffer">‹</button><button id="nach" aria-label="Nächster Treffer">›</button></span></header>
+  <main id="satz-main" tabindex="-1"></main>
+</section>
+
+<section id="s-ansicht" class="schirm" hidden>
+  <header><button class="zurueck" id="ansicht-zurueck">Fertig</button><h1>Ansicht</h1></header>
+  <main id="ansicht-main"></main>
+</section>
+
+<input id="datei" type="file" multiple hidden>
+<dialog id="frage"><p id="frage-text"></p><div class="knoepfe"><button id="frage-nein">Abbrechen</button><button id="frage-ja" class="haupt"></button></div></dialog>
+<div id="meldung" role="status" aria-live="polite" hidden></div>
+<noscript>PBSmart braucht JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

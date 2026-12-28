@@ -1,0 +1,37 @@
+# PBSmart (Prototyp)
+
+Papyrus-Base-Datenbanken auf dem iPhone offline nachschlagen. Die App liest nur und verändert keine Datenbank.
+
+## Am PC ausprobieren
+
+    npm start          # http://localhost:8080
+    npm test           # Tests für Einlesen, Formate, Suche
+    npm run testdb     # künstliche Datenbank mit 15.000 Plätzen in testdaten/
+
+Es sind keine Pakete zu installieren, Node genügt.
+
+## Auf das iPhone bringen
+
+1. Den Inhalt von `app/` (nur diesen Ordner) auf einen Webspace mit **HTTPS** legen. Ohne HTTPS gibt es keinen Offline-Betrieb.
+2. Die Adresse in Safari öffnen, „Teilen“, „Zum Home-Bildschirm“.
+3. Die App vom Home-Bildschirm starten und erst dort die Datenbank laden. Safari und installierte App haben getrennte Speicher.
+
+Datenbanken gehören nicht auf den Webspace. Sie werden auf dem iPhone über die Dateien-App ausgewählt und bleiben auf dem Gerät.
+
+Nach jeder Änderung an `app/` die `FASSUNG` in `app/sw.js` erhöhen, sonst behalten installierte Geräte die alte Fassung.
+
+## Aufbau
+
+| Datei | Aufgabe |
+|---|---|
+| `app/js/pbparser.js` | `.pb` einlesen, `.log` einarbeiten (nur wenn `REORG_COUNT` und `REORG_TIME` passen) |
+| `app/js/format.js` | Datum, Uhrzeit, Zahlen, Feldtext; nach pb2 |
+| `app/js/ansicht.js` | Vorlage „Literatur“, allgemeine Vorgabe, eigene Anpassungen |
+| `app/js/suche.js` | Suche, Rangfolge, Sortierung |
+| `app/js/speicher.js` | IndexedDB |
+| `app/js/app.js` | Oberfläche |
+| `app/sw.js` | Offline-Start |
+
+## Noch nicht enthalten
+
+Bilder und verknüpfte Dateien (nur der Name wird angezeigt), Relationen, passwortgeschützte Datenbanken, Bearbeiten, eigene Vorlage für Wörterbücher.

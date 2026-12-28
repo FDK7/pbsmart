@@ -1,0 +1,12 @@
+node_modules/
+testdaten/
+
+# Datenbanken und Begleitdateien nie veröffentlichen
+*.[pP][bB]
+*.[pP][bB][fF]
+*.[lL][oO][gG]
+*.[lL][bB][kK]
+*.[sS][eE][tT]
+*.[iI][dD][xX]
+*.[pP][aA][pP]
+backup.*/
