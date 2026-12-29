@@ -1,7 +1,7 @@
 // Macht die App offline startfähig. Bei jeder Änderung an app/ die Nummer erhöhen,
 // sonst behalten installierte Geräte die alte Fassung.
-const FASSUNG = 'pbsmart-3';
-const DATEIEN = ['./', 'app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+const FASSUNG = 'pbsmart-4';
+const DATEIEN = ['./', 'app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'js/app.js', 'js/pbparser.js', 'js/ansicht.js', 'js/suche.js', 'js/format.js', 'js/bilder.js', 'js/speicher.js'];
 
 self.addEventListener('install', (e) => {

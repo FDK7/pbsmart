@@ -1,6 +1,6 @@
 # PBSmart (Prototyp)
 
-Papyrus-Base-Datenbanken auf dem iPhone offline nachschlagen. Die App liest nur und verändert keine Datenbank.
+Papyrus-Base-Datenbanken auf iPhone und Android offline nachschlagen. Die App liest nur und verändert keine Datenbank.
 
 ## Am PC ausprobieren
 
@@ -16,7 +16,15 @@ Es sind keine Pakete zu installieren, Node genügt.
 2. Die Adresse in Safari öffnen, „Teilen“, „Zum Home-Bildschirm“.
 3. Die App vom Home-Bildschirm starten und erst dort die Datenbank laden. Safari und installierte App haben getrennte Speicher.
 
-Datenbanken gehören nicht auf den Webspace. Sie werden auf dem iPhone über die Dateien-App ausgewählt und bleiben auf dem Gerät.
+## Auf ein Android-Gerät bringen
+
+1. Die Adresse in Chrome öffnen, „⋮“, „Zum Startbildschirm hinzufügen“ oder „App installieren“.
+2. Den Ordner mit der Datenbank auf das Gerät kopieren, z. B. nach `Dokumente`. `Download` selbst lässt sich nicht als Ordner auswählen.
+3. Installierte App und Chrome teilen sich den Speicher. Wer in Chrome die Websitedaten löscht, löscht auch die geladenen Datenbanken.
+
+## Wo die Daten liegen
+
+Datenbanken gehören nicht auf den Webspace. Sie werden auf dem Gerät über die Dateiauswahl geladen und bleiben auf dem Gerät.
 
 Nach jeder Änderung an `app/` die `FASSUNG` in `app/sw.js` erhöhen, sonst behalten installierte Geräte die alte Fassung.
 

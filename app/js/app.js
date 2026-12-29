@@ -72,7 +72,10 @@ for (const id of ['dbs-zurueck', 'satz-zurueck', 'bild-zurueck', 'ansicht-zuruec
 async function zeichneDbs() {
   const infos = (await speicher.liste()).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   $('dbs-zurueck').hidden = !z.db;
-  $('installieren').hidden = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // Nur die passende Anleitung zeigen; auf unbekannten Geräten beide
+  const installiert = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  $('installieren-ios').hidden = installiert || /Android/.test(navigator.userAgent);
+  $('installieren-android').hidden = installiert || /iPhone|iPad/.test(navigator.userAgent);
   $('dbs-liste').replaceChildren(...infos.map((info) => el('div', { className: 'db' },
     el('button', { className: 'oeffnen', onclick: () => oeffneUndZeige(info) },
       el('b', { textContent: info.name }),
