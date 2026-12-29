@@ -20,6 +20,10 @@ Datenbanken gehören nicht auf den Webspace. Sie werden auf dem iPhone über die
 
 Nach jeder Änderung an `app/` die `FASSUNG` in `app/sw.js` erhöhen, sonst behalten installierte Geräte die alte Fassung.
 
+## Bilder
+
+„Ordner laden“ übernimmt Datenbank, `.log` und die benutzten Bilder zusammen (iPhone: ab iOS 18.4). Ohne Ordnerauswahl lassen sich Bilder über „Dateien laden“ zur geöffneten Datenbank nachladen. Gespeichert werden nur Bilder, die in der Datenbank vorkommen, große auf 1400 Pixel verkleinert. `backup.n`-Ordner werden übergangen.
+
 ## Aufbau
 
 | Datei | Aufgabe |
@@ -28,10 +32,11 @@ Nach jeder Änderung an `app/` die `FASSUNG` in `app/sw.js` erhöhen, sonst beha
 | `app/js/format.js` | Datum, Uhrzeit, Zahlen, Feldtext; nach pb2 |
 | `app/js/ansicht.js` | Vorlage „Literatur“, allgemeine Vorgabe, eigene Anpassungen |
 | `app/js/suche.js` | Suche, Rangfolge, Sortierung |
+| `app/js/bilder.js` | Bildverweise finden, Dateien zuordnen, Bilder verkleinern |
 | `app/js/speicher.js` | IndexedDB |
 | `app/js/app.js` | Oberfläche |
 | `app/sw.js` | Offline-Start |
 
 ## Noch nicht enthalten
 
-Bilder und verknüpfte Dateien (nur der Name wird angezeigt), Relationen, passwortgeschützte Datenbanken, Bearbeiten, eigene Vorlage für Wörterbücher.
+Verknüpfte Dateien außer Bildern (nur der Name wird angezeigt), Relationen, passwortgeschützte Datenbanken, Bearbeiten, eigene Vorlage für Wörterbücher.

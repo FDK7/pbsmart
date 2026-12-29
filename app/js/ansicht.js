@@ -1,5 +1,6 @@
 // Ansicht = welche Felder wie heißen, wo sie stehen und was in der Trefferliste erscheint.
 import { anzeige, glatt } from './format.js';
+import { istBildfeld, istGalerie, verweise } from './bilder.js';
 
 export const GRUPPEN = { haupt: 'Hauptbereich', mehr: 'Weitere Angaben', verw: 'Verwaltung', aus: 'Ausblenden' };
 
@@ -32,14 +33,14 @@ const TEXTTYP = new Set(['STD', 'STRING']);
 
 function allgemein(tab) {
   const f = tab.felder;
-  const text = f.filter((x) => TEXTTYP.has(x.typ) && x.attrs.NOT_IN_FORM !== '1');
+  const text = f.filter((x) => TEXTTYP.has(x.typ) && !istGalerie(x) && x.attrs.NOT_IN_FORM !== '1');
   return {
     titel: (text[0] || f[0])?.name || '', unter: text.slice(1, 3).map((x) => x.name),
     filter: f.find((x) => x.attrs.ENUM && text.includes(x))?.name || '',
     schlagwort: '', leer: [], mehrName: GRUPPEN.mehr, arten: [],
     felder: f.map((x) => ({
-      name: x.name, label: x.name,
-      gruppe: x.attrs.NOT_IN_FORM === '1' || /^[duc]$/.test(x.attrs.STDFIELD || '') ? 'verw' : 'haupt',
+      name: x.name, label: istGalerie(x) ? 'Galerie' : x.name,
+      gruppe: istBildfeld(x) ? 'haupt' : x.attrs.NOT_IN_FORM === '1' || /^[duc]$/.test(x.attrs.STDFIELD || '') ? 'verw' : 'haupt',
     })),
   };
 }
@@ -124,6 +125,16 @@ export class Leser {
     const teile = (art?.unter || this.ansicht.unter).filter((n) => n !== tf)
       .map((n) => glatt(this.lesbar(n, this.text(satz, n)))).filter(Boolean);
     return [art?.name, ...teile].filter(Boolean).join(' · ');
+  }
+  bilder(satz, name) { return verweise(this.tab, this.feld(name), this.roh(satz, name)); }
+  // Erstes Bild des Satzes, das auf dem Gerät liegt: { feld, name, key }
+  hauptbild(satz, vorhanden) {
+    if (!vorhanden.size) return null;
+    this.bildfelder ??= this.ansicht.felder.filter((f) => f.gruppe !== 'aus' && istBildfeld(this.feld(f.name)))
+      .sort((a, b) => istGalerie(this.feld(a.name)) - istGalerie(this.feld(b.name)));
+    for (const f of this.bildfelder)
+      for (const v of this.bilder(satz, f.name)) if (vorhanden.has(v.key)) return { feld: f.name, ...v };
+    return null;
   }
   // Sichtbare, gefüllte Felder eines Satzes in Anzeigereihenfolge
   sichtbar(satz) {

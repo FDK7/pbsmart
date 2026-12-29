@@ -45,30 +45,35 @@ export class Suche {
     if (!this.felder.has(name)) this.felder.set(name, this.saetze.map((s) => falte(glatt(this.leser.text(s, name)))));
     return this.felder.get(name);
   }
-  // Position jedes Satzes in der gewünschten Sortierung ('' = Titel, '#' = Datensatznummer)
-  rang(nach) {
-    if (!this.raenge.has(nach)) {
+  // Position jedes Satzes in der gewünschten Sortierung ('' = Titel, '#' = Datensatznummer).
+  // Leere Werte stehen in beiden Richtungen am Ende.
+  rang(nach, rueckwaerts = false) {
+    const merk = `${rueckwaerts ? '-' : '+'}${nach}`;
+    if (!this.raenge.has(merk)) {
       const n = this.saetze.length;
       const rang = new Uint32Array(n);
       let folge = Array.from({ length: n }, (_, i) => i);
-      if (nach !== '#') {
+      const v = rueckwaerts ? -1 : 1;
+      if (nach === '#') { if (rueckwaerts) folge.reverse(); } else {
         const zeit = /^(DATE|TIME|FIX|FLOAT|INT)/.test(this.leser.feld(nach)?.typ || '');
         const key = nach === ''
           ? this.titel.map((t) => t.replace(/^[^\p{L}\p{N}]+/u, ''))
           : zeit ? this.saetze.map((s) => this.leser.roh(s, nach)) : this.spalte(nach);
         const c = new Intl.Collator('de', { numeric: true });
-        folge.sort((a, b) => (!key[a] - !key[b]) || c.compare(key[a], key[b]) || a - b);
+        folge.sort((a, b) => (!key[a] - !key[b]) || v * c.compare(key[a], key[b]) || a - b);
       }
       folge.forEach((i, r) => { rang[i] = r; });
-      this.raenge.set(nach, rang);
+      this.raenge.set(merk, rang);
     }
-    return this.raenge.get(nach);
+    return this.raenge.get(merk);
   }
   // Liefert Indizes in this.saetze
-  finde({ anfrage = '', feld = '', filterFeld = '', filterWert = '', nach = '' }) {
+  finde({ anfrage = '', feld = '', filterFeld = '', filterWert = '', nach = '', rueckwaerts = false }) {
     const b = begriffe(anfrage);
     const heu = feld ? this.spalte(feld) : this.alles;
-    const rang = this.rang(nach);
+    const rang = this.rang(nach, rueckwaerts);
+    // Beste Treffer zuerst nur in der Grundeinstellung, eine gewählte Sortierung gilt streng
+    const nachGuete = nach === '' && !rueckwaerts;
     const treffer = [];
     for (let i = 0; i < this.saetze.length; i++) {
       if (filterWert && this.leser.roh(this.saetze[i], filterFeld).trim() !== filterWert) continue;
@@ -84,7 +89,7 @@ export class Suche {
       if (b.length === 1 && this.titel[i] === b[0]) punkte += 10;
       treffer.push([i, punkte]);
     }
-    treffer.sort((x, y) => y[1] - x[1] || rang[x[0]] - rang[y[0]]);
+    treffer.sort((x, y) => (nachGuete ? y[1] - x[1] : 0) || rang[x[0]] - rang[y[0]]);
     return treffer.map((t) => t[0]);
   }
   // Fundstelle, falls der Begriff nicht schon in Titel oder Untertitel zu sehen ist

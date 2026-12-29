@@ -2,6 +2,7 @@ import { parsePb, wendeLogAn, bytesZuText, PbFehler } from './pbparser.js';
 import { ansichtFuer, zumSpeichern, Leser, GRUPPEN } from './ansicht.js';
 import { Suche } from './suche.js';
 import { glatt, textHtml, stempel } from './format.js';
+import { bildtyp, istBildfeld, alleVerweise, ordneZu, verkleinere } from './bilder.js';
 import * as speicher from './speicher.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,7 +13,7 @@ function el(tag, eigenschaften = {}, ...kinder) {
 }
 
 const SEITE = 60;
-const z = { info: null, db: null, tab: null, ansicht: null, leser: null, suche: null, treffer: [], gezeigt: 0, i: 0 };
+const z = { info: null, db: null, tab: null, ansicht: null, leser: null, suche: null, treffer: [], gezeigt: 0, i: 0, bilder: new Set(), rueckwaerts: false };
 
 /* ---------- Meldungen ---------- */
 let meldungUhr;
@@ -43,7 +44,7 @@ function frage(text, ja) {
 
 /* ---------- Schirme; der Verlauf trägt die Zurück-Geste ---------- */
 function zeige(s) {
-  for (const n of ['dbs', 'liste', 'satz', 'ansicht']) $(`s-${n}`).hidden = n !== s;
+  for (const n of ['dbs', 'liste', 'satz', 'bild', 'ansicht']) $(`s-${n}`).hidden = n !== s;
 }
 function gehe(s, extra = {}) {
   history.pushState({ s, ...extra }, '');
@@ -52,8 +53,11 @@ function gehe(s, extra = {}) {
 function zeichne(st) {
   let s = st?.s || 'liste';
   if (!z.db) s = 'dbs';
-  if (s === 'satz' && !z.treffer.length) s = 'liste';
+  if ((s === 'satz' || s === 'bild') && !z.treffer.length) s = 'liste';
+  const vomBild = !$('s-bild').hidden;
   zeige(s);
+  if (s === 'bild') { zeichneBild(st); return; }
+  if (s === 'satz' && vomBild && st.i === z.i) return; // Leseposition behalten
   if (s === 'dbs') zeichneDbs().catch((e) => melde(fehlertext(e)));
   if (s === 'satz') { z.i = Math.min(st.i ?? z.i, z.treffer.length - 1); zeichneSatz(); }
   if (s === 'ansicht') zeichneAnsicht();
@@ -62,7 +66,7 @@ window.addEventListener('popstate', (e) => {
   if (ansichtGeaendert) uebernimmAnsicht();
   zeichne(e.state);
 });
-for (const id of ['dbs-zurueck', 'satz-zurueck', 'ansicht-zurueck']) $(id).onclick = () => history.back();
+for (const id of ['dbs-zurueck', 'satz-zurueck', 'bild-zurueck', 'ansicht-zurueck']) $(id).onclick = () => history.back();
 
 /* ---------- Datenbanken ---------- */
 async function zeichneDbs() {
@@ -72,7 +76,7 @@ async function zeichneDbs() {
   $('dbs-liste').replaceChildren(...infos.map((info) => el('div', { className: 'db' },
     el('button', { className: 'oeffnen', onclick: () => oeffneUndZeige(info) },
       el('b', { textContent: info.name }),
-      el('small', { textContent: `${info.anzahl.toLocaleString('de')} Datensätze` }),
+      el('small', { textContent: `${info.anzahl.toLocaleString('de')} Datensätze${info.bilder ? `, ${info.bilder.toLocaleString('de')} ${info.bilder === 1 ? 'Bild' : 'Bilder'}` : ''}` }),
       el('small', { textContent: `Stand ${stempel(info.reorgTime)}${info.mitLog ? ' + .log' : ''}` })),
     el('button', { className: 'weg', textContent: 'Entfernen', onclick: () => entferne(info) }))));
 }
@@ -89,7 +93,7 @@ async function entferne(info) {
   if (!await frage(`„${info.name}“ von diesem Gerät entfernen? Das Original bleibt erhalten.`, 'Entfernen')) return;
   try {
     await speicher.loeschen(info.id);
-    if (z.info?.id === info.id) { z.db = z.info = null; z.treffer = []; }
+    if (z.info?.id === info.id) { z.db = z.info = null; z.treffer = []; vergissBilder(); }
     await zeichneDbs();
   } catch (e) { melde(fehlertext(e)); }
 }
@@ -104,8 +108,10 @@ async function oeffne(info) {
   const daten = await speicher.texte(info.id);
   if (!daten) throw new PbFehler('Die gespeicherte Datenbank fehlt. Bitte lade sie erneut.');
   const { db } = lies(daten);
+  const keys = await speicher.bildKeys(info.id);
   z.info = info;
   z.db = db;
+  vergissBilder(keys);
   await speicher.merkerSetzen('zuletzt', info.id);
   $('db-knopf').textContent = info.name;
   $('tabelle').replaceChildren(...db.tabellen.map((t, i) => el('option', { value: String(i), textContent: t.name || info.name })));
@@ -115,18 +121,34 @@ async function oeffne(info) {
 
 const teile = (name) => { const m = /^(.*)\.([^.]+)$/.exec(name.normalize('NFC')); return m ? [m[1], m[2].toLowerCase()] : [name, '']; };
 
+const pfad = (d) => (d.webkitRelativePath || d.name).normalize('NFC');
+const ordnerVon = (d) => pfad(d).slice(0, pfad(d).lastIndexOf('/') + 1);
+
 $('laden').onclick = () => $('datei').click();
-$('datei').onchange = async () => {
-  const dateien = [...$('datei').files];
-  $('datei').value = '';
-  if (!dateien.length) return;
-  $('laden').disabled = true;
+$('laden-ordner').onclick = () => $('ordner').click();
+for (const id of ['datei', 'ordner']) $(id).onchange = async () => {
+  // Sicherungen (backup.1 …) und versteckte Dateien im gewählten Ordner übergehen
+  const dateien = [...$(id).files].filter((d) => !d.name.startsWith('.') && !/\/backup\.\d+\//i.test(pfad(d)));
+  const leer = !$(id).files.length;
+  $(id).value = '';
+  if (leer) return;
+  $('laden').disabled = $('laden-ordner').disabled = true;
   try {
     const pbs = dateien.filter((d) => teile(d.name)[1] === 'pb');
     const logs = dateien.filter((d) => teile(d.name)[1] === 'log');
+    const bilder = dateien.filter((d) => bildtyp(d.name)).map((d) => ({ pfad: pfad(d), datei: d }));
+    if (!pbs.length && bilder.length) {
+      if (!z.db) throw new PbFehler('Lade zuerst die Datenbank, zu der die Bilder gehören.');
+      const b = await ladeBilder(z.info, z.db, bilder, '');
+      vergissBilder(await speicher.bildKeys(z.info.id));
+      richteEin();
+      await zeichneDbs();
+      melde(`${bildText(b) || 'Keins der Bilder kommt in dieser Datenbank vor.'} Datenbank: „${z.info.name}“.`, 9000);
+      return;
+    }
     if (!pbs.length) throw new PbFehler('Es war keine .pb-Datei dabei. Bitte wähle die Hauptdatei der Datenbank aus.');
     let letzte = null;
-    for (const d of pbs) letzte = (await importiere(d, logs)) || letzte;
+    for (const d of pbs) letzte = (await importiere(d, logs, bilder)) || letzte;
     if (letzte) {
       navigator.storage?.persist?.().catch(() => {});
       z.info = null;
@@ -135,16 +157,45 @@ $('datei').onchange = async () => {
   } catch (e) {
     melde(fehlertext(e), 9000);
   } finally {
-    $('laden').disabled = false;
+    $('laden').disabled = $('laden-ordner').disabled = false;
   }
 };
 
-async function importiere(datei, logs) {
+// Übernimmt die von der Datenbank benutzten Bilder verkleinert; Unverändertes wird übersprungen
+async function ladeBilder(info, db, dateien, pbOrdner) {
+  const keys = alleVerweise(db);
+  const da = new Set(await speicher.bildKeys(info.id));
+  const weg = [...da].filter((k) => !keys.has(k));
+  if (weg.length) await speicher.bilderLoeschen(info.id, weg);
+  const paare = ordneZu(keys, dateien, pbOrdner);
+  const erg = { gesamt: keys.size, da: 0, unlesbar: 0 };
+  let i = 0;
+  for (const [key, { datei }] of paare) {
+    i++;
+    const quelle = `${datei.size}/${datei.lastModified}`;
+    if (da.has(key) && (await speicher.mini(info.id, key))?.quelle === quelle) continue;
+    melde(`Bild ${i} von ${paare.size} wird übernommen …`, 0);
+    let klein;
+    try { klein = await verkleinere(datei); } catch (e) {
+      console.warn(key, e);
+      erg.unlesbar++;
+      continue;
+    }
+    await speicher.bildSetzen(info.id, key, klein, quelle);
+  }
+  erg.da = info.bilder = (await speicher.bildKeys(info.id)).length;
+  await speicher.infoSetzen(info);
+  return erg;
+}
+const bildText = (b) => (b.da || b.unlesbar
+  ? `${b.da} von ${b.gesamt} Bildern auf dem Gerät.${b.unlesbar ? ` ${b.unlesbar} ließen sich nicht lesen.` : ''}` : '');
+
+async function importiere(datei, logs, bilder) {
   melde(`„${datei.name}“ wird eingelesen …`, 0);
   await new Promise((r) => setTimeout(r, 30)); // Meldung erst zeichnen lassen
   const name = teile(datei.name)[0];
   const id = name.toLowerCase();
-  const logDatei = logs.find((l) => teile(l.name)[0].toLowerCase() === id);
+  const logDatei = logs.find((l) => teile(l.name)[0].toLowerCase() === id && ordnerVon(l) === ordnerVon(datei));
   const daten = { pb: bytesZuText(await datei.arrayBuffer()), log: logDatei ? bytesZuText(await logDatei.arrayBuffer()) : '' };
   const { db, log } = lies(daten);
   if (log && !log.passt) daten.log = '';
@@ -159,14 +210,18 @@ async function importiere(datei, logs) {
   }
   const info = {
     id, name, reorgCount: db.reorgCount, reorgTime: db.reorgTime, mitLog: !!daten.log,
-    anzahl: db.tabellen.reduce((n, t) => n + t.saetze.length, 0), geladen: Date.now(),
+    anzahl: db.tabellen.reduce((n, t) => n + t.saetze.length, 0), geladen: Date.now(), bilder: 0,
   };
   await speicher.ablegen(info, daten);
+  let bildFehler = '', b = null;
+  try { b = await ladeBilder(info, db, bilder, ordnerVon(datei)); } catch (e) { bildFehler = ` Bilder unvollständig: ${fehlertext(e)}`; }
   let text = `${info.anzahl.toLocaleString('de')} Datensätze geladen.`;
   if (log?.passt) {
     const n = log.neu + log.geaendert + log.geloescht;
     text += n ? ` ${n} ${n === 1 ? 'Änderung' : 'Änderungen'} aus dem .log übernommen.` : ' Das .log enthielt keine Änderungen.';
   } else if (log) text += ' Das .log gehört zu einem anderen Stand und wurde ignoriert. Räume die Datenbank in Papyrus auf und lade sie neu.';
+  if (b && bildText(b)) text += ` ${bildText(b)}`;
+  text += bildFehler;
   melde(text, log && !log.passt ? 12000 : 5000);
   return info;
 }
@@ -206,7 +261,7 @@ function richteEin() {
 function sucheNeu() {
   z.treffer = z.suche.finde({
     anfrage: $('suche').value, feld: $('feld').value,
-    filterFeld: z.ansicht.filter, filterWert: $('filter').value, nach: $('sortierung').value,
+    filterFeld: z.ansicht.filter, filterWert: $('filter').value, nach: $('sortierung').value, rueckwaerts: z.rueckwaerts,
   });
   for (const id of ['feld', 'filter']) $(id).classList.toggle('aktiv', $(id).value !== '');
   const n = z.treffer.length, alle = z.tab.saetze.length;
@@ -228,7 +283,9 @@ function zeigeMehr() {
     const satz = z.tab.saetze[z.treffer[i]];
     const fund = anfrage ? z.suche.fundstelle(z.treffer[i], anfrage, feld) : null;
     const u = z.leser.untertitel(satz);
-    teil.append(el('li', {}, el('button', { onclick: () => gehe('satz', { i }) },
+    const bild = z.leser.hauptbild(satz, z.bilder);
+    teil.append(el('li', {}, el('button', { className: bild ? 'mit-bild' : '', onclick: () => gehe('satz', { i }) },
+      bild ? miniatur(bild.key) : null,
       el('span', { className: 't', dir: 'auto', textContent: z.leser.titel(satz) }),
       u ? el('span', { className: 'u', textContent: u }) : null,
       fund ? el('span', { className: 'f' }, el('b', { textContent: `${fund.label}: ` }), fund.text) : null)));
@@ -236,12 +293,58 @@ function zeigeMehr() {
   z.gezeigt = bis;
   $('treffer').append(teil);
 }
+
+/* ---------- Bilder ---------- */
+const miniUrls = new Map(); // key -> Promise<URL>, gilt für die geöffnete Datenbank
+let grossUrls = [];
+function vergissBilder(keys = []) {
+  for (const p of miniUrls.values()) p.then((u) => u && URL.revokeObjectURL(u));
+  miniUrls.clear();
+  z.bilder = new Set(keys);
+}
+const urlAus = (b) => (b ? URL.createObjectURL(new Blob([b.daten], { type: b.typ })) : '');
+function miniatur(key) {
+  if (!miniUrls.has(key)) miniUrls.set(key, speicher.mini(z.info.id, key).then(urlAus, () => ''));
+  const img = el('img', { className: 'mini', alt: '' });
+  miniUrls.get(key).then((u) => { if (u) img.src = u; });
+  return img;
+}
+function bildknopf(v, klasse) {
+  const img = el('img', { alt: v.name });
+  speicher.bild(z.info.id, v.key).then((b) => {
+    if (!b) return;
+    const u = urlAus(b);
+    grossUrls.push(u);
+    img.src = u;
+  }).catch((e) => melde(fehlertext(e)));
+  return el('button', { className: klasse, ariaLabel: `Bild ${v.name} vergrößern`, onclick: () => gehe('bild', { i: z.i, key: v.key, name: v.name }) }, img);
+}
+async function zeichneBild({ key, name }) {
+  const img = $('bild-gross');
+  $('bild-name').textContent = name;
+  $('bild-flaeche').classList.remove('nah');
+  if (img.src) URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+  img.alt = name;
+  try {
+    const b = await speicher.bild(z.info.id, key);
+    if (b) img.src = urlAus(b); else melde('Das Bild ist nicht mehr auf dem Gerät.');
+  } catch (e) { melde(fehlertext(e)); }
+}
+$('bild-gross').onclick = () => $('bild-flaeche').classList.toggle('nah');
 new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) zeigeMehr(); }, { root: $('liste-main'), rootMargin: '800px' }).observe($('mehr'));
 
 let suchUhr;
 $('suche').oninput = () => { clearTimeout(suchUhr); suchUhr = setTimeout(sucheNeu, 120); };
 $('suche').onkeydown = (e) => { if (e.key === 'Enter') { clearTimeout(suchUhr); sucheNeu(); $('suche').blur(); } };
 for (const id of ['feld', 'filter', 'sortierung']) $(id).onchange = sucheNeu;
+function zeigeRichtung() {
+  $('richtung').textContent = z.rueckwaerts ? '↓' : '↑';
+  $('richtung').title = z.rueckwaerts ? 'Absteigend sortiert, umkehren' : 'Aufsteigend sortiert, umkehren';
+  $('richtung').ariaLabel = $('richtung').title;
+}
+zeigeRichtung();
+$('richtung').onclick = () => { z.rueckwaerts = !z.rueckwaerts; zeigeRichtung(); sucheNeu(); };
 $('tabelle').onchange = () => waehleTabelle(Number($('tabelle').value)).catch((e) => melde(fehlertext(e)));
 $('db-knopf').onclick = () => gehe('dbs');
 $('ansicht-knopf').onclick = () => gehe('ansicht');
@@ -262,6 +365,10 @@ function wertKnoten(f, satz) {
   if (f.name === z.ansicht.schlagwort)
     return el('div', { className: 'marken' }, ...rein.split(/[;,]/.test(rein) ? /\s*[;,]\s*/ : /\s+/).filter(Boolean)
       .map((w) => el('button', { textContent: w, onclick: () => sucheWert(f.name, w) })));
+  const bilder = z.leser.bilder(satz, f.name);
+  if (bilder.some((v) => z.bilder.has(v.key))) return el('div', { className: 'galerie' },
+    ...bilder.map((v) => (z.bilder.has(v.key) ? bildknopf(v, 'kachel') : el('span', { textContent: `${v.name} (nicht auf dem Gerät)` }))));
+  if (istBildfeld(feld)) return el('span', { textContent: `${bilder.map((v) => v.name).join(', ') || rein} (nicht auf dem Gerät)` });
   const verweis = (href) => el('a', { href, textContent: rein, target: '_blank', rel: 'noopener noreferrer' });
   if (feld.typ === 'URL' || /^https?:\/\/\S+$/i.test(rein)) {
     const url = /^https?:\/\//i.test(rein) ? rein : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(rein) ? `https://${rein}` : '';
@@ -269,7 +376,7 @@ function wertKnoten(f, satz) {
   }
   if (feld.typ === 'EMAIL' && /^[^\s@?&]+@[^\s@?&]+$/.test(rein)) return el('a', { href: `mailto:${rein}`, textContent: rein });
   if (feld.typ === 'TELNR' && /\d/.test(rein)) return el('a', { href: `tel:${rein.replace(/[^\d+]/g, '')}`, textContent: rein });
-  if (feld.typ === 'FILEREF' || feld.typ === 'PICREF') return el('span', { textContent: `${rein.split(/[\\/]/).pop()} (nicht auf dem Gerät)` });
+  if (feld.typ === 'FILEREF') return el('span', { textContent: `${rein.split(/[\\/]/).pop()} (nicht auf dem Gerät)` });
   const lesbar = z.leser.lesbar(f.name, text);
   // textHtml maskiert den gesamten Inhalt und lässt nur b/i/u/sup/sub/del zu
   return el('div', { innerHTML: textHtml(lesbar) });
@@ -282,9 +389,13 @@ function zeichneSatz() {
   $('vor').disabled = z.i === 0;
   $('nach').disabled = z.i >= z.treffer.length - 1;
 
+  for (const u of grossUrls) URL.revokeObjectURL(u);
+  grossUrls = [];
   const titelFeld = l.titelFeld(satz);
+  const haupt = l.hauptbild(satz, z.bilder);
   const kopf = new Set([titelFeld, ...z.ansicht.unter]);
-  const felder = l.sichtbar(satz);
+  // Das Hauptbild steht oben, sein Feld entfällt unten, außer es enthält weitere Bilder
+  const felder = l.sichtbar(satz).filter((f) => f.name !== haupt?.feld || l.bilder(satz, f.name).length > 1);
   const gruppe = (g) => felder.filter((f) => f.gruppe === g && !(g === 'haupt' && kopf.has(f.name) && !lang(f)));
   const lang = (f) => f.name !== titelFeld && glatt(l.text(satz, f.name)).length > 80;
   const dl = (fs) => el('dl', {}, ...fs.flatMap((f) => [el('dt', { textContent: f.label }), el('dd', { dir: 'auto' }, wertKnoten(f, satz))]));
@@ -294,6 +405,7 @@ function zeichneSatz() {
   $('satz-main').replaceChildren(...[
     el('h1', { className: 'satztitel', dir: 'auto', textContent: l.titel(satz) }),
     el('p', { className: 'satzunter', textContent: u.length > 200 ? u.slice(0, 200) + '…' : u }),
+    haupt ? bildknopf(haupt, 'hauptbild') : null,
     dl(gruppe('haupt')),
     klapp(z.ansicht.mehrName, gruppe('mehr')),
     klapp(GRUPPEN.verw, gruppe('verw')),

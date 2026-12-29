@@ -36,7 +36,11 @@ h1 { font-size: 17px; margin: 0; }
 .wahl select { flex: 0 0 auto; max-width: 46%; height: 36px; font-size: 16px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); padding: 0 8px; text-overflow: ellipsis; }
 .wahl select.aktiv { border-color: var(--akzent); background: var(--marke); }
 
-.anzahl { color: var(--leise); font-size: 14px; margin: 10px 0 4px; }
+.listenkopf { display: flex; align-items: center; gap: 4px; min-height: 48px; }
+.anzahl { flex: 1; color: var(--leise); font-size: 14px; margin: 0; }
+#sortierung { flex: 0 1 auto; min-width: 0; max-width: 55%; height: 36px; font-size: 16px; border: 0; background: transparent; color: var(--akzent); text-overflow: ellipsis; }
+#sortierung option { color: var(--text); background: var(--flaeche); }
+#richtung { flex: 0 0 44px; font-size: 20px; color: var(--akzent); }
 #treffer { list-style: none; margin: 0; padding: 0; }
 #treffer button { display: block; width: 100%; text-align: left; padding: 10px 0; border-bottom: 1px solid var(--linie); }
 #treffer button:active { background: var(--marke); }
@@ -66,6 +70,21 @@ summary { min-height: 44px; display: flex; align-items: center; color: var(--akz
 summary::-webkit-details-marker { display: none; }
 summary::before { content: "▸"; width: 1.3em; }
 details[open] summary::before { content: "▾"; }
+
+.laden { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.neben { border: 1px solid var(--akzent); color: var(--akzent); border-radius: 10px; padding: 0 20px; }
+button:disabled { opacity: .5; }
+
+#treffer .mini { float: right; width: 56px; height: 56px; margin-left: 12px; border-radius: 8px; object-fit: cover; background: var(--marke); }
+#treffer .mit-bild { min-height: 77px; }
+.hauptbild { display: block; width: 100%; margin: 0 0 14px; }
+.hauptbild img { display: block; max-width: 100%; max-height: 46vh; margin: 0 auto; border-radius: 10px; }
+.galerie { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 0 4px; }
+.kachel img { display: block; height: 130px; max-width: 100%; object-fit: contain; border-radius: 8px; background: var(--flaeche); }
+#bild-flaeche { flex: 1; min-height: 0; overflow: auto; display: flex; padding-bottom: env(safe-area-inset-bottom); }
+#bild-flaeche img { margin: auto; max-width: 100%; max-height: 100%; }
+#bild-flaeche.nah img { max-width: none; max-height: none; width: 220%; }
+#bild-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .db { border-bottom: 1px solid var(--linie); padding: 12px 0; display: flex; align-items: center; gap: 12px; }
 .db .oeffnen { flex: 1; min-width: 0; text-align: left; }

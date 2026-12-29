@@ -4,6 +4,7 @@ import { parsePb, wendeLogAn, bytesZuText, PbFehler } from '../app/js/pbparser.j
 import { datum, uhrzeit, zahl, textHtml, stempel } from '../app/js/format.js';
 import { ansichtFuer, zumSpeichern, Leser } from '../app/js/ansicht.js';
 import { Suche, falte, begriffe } from '../app/js/suche.js';
+import { alleVerweise, ordneZu } from '../app/js/bilder.js';
 
 const pb = (def, daten) => `<?xml version="1.0" standalone="yes"?>
 <PAPBASE VERSION="24094" REORG_COUNT="5" REORG_TIME="20261018T19:15:18">
@@ -94,5 +95,24 @@ test('Suche', () => {
   assert.deepEqual(s.finde({ anfrage: 'text' }), []);
   assert.deepEqual(s.finde({ anfrage: 'syntax', feld: 'de' }), [2]);
   assert.deepEqual(s.finde({ nach: 'j' }), [0, 2, 1], 'leere Werte zuletzt');
+  assert.deepEqual(s.finde({ nach: 'j', rueckwaerts: true }), [2, 0, 1], 'auch rückwärts leere Werte zuletzt');
+  assert.deepEqual(s.finde({ rueckwaerts: true }), [1, 2, 0]);
+  assert.deepEqual(s.finde({ nach: '#', rueckwaerts: true }), [2, 1, 0]);
+  assert.deepEqual(s.finde({ anfrage: 'strasse', nach: 'j', rueckwaerts: true }), [2, 0, 1], 'gewählte Sortierung schlägt Trefferqualität');
   assert.equal(s.fundstelle(0, 'koln').label, 'Ort und Verlag');
+});
+test('Bildverweise und Zuordnung', () => {
+  const t = parsePb(pb('<DBTABDEF ID="1"><FIELDDEF NAME="Name"/><FIELDDEF NAME="Bild" TYPE="PICREF"><PIC_ATTR COPY="1" COPY_PATH="Bilder"/></FIELDDEF><FIELDDEF NAME="Gallery_Images" TYPE="STRING"/><FIELDDEF NAME="Datei" TYPE="FILEREF"/></DBTABDEF>',
+    '<DBTAB ID="1"><R>A\nJäger.PNG\na.png;1,2,3,4;b (1).png;5.5,-6,7,8;\nx.pdf</R><R>B\nC:\\Fotos\\Z.jpg</R></DBTAB>'));
+  const keys = alleVerweise(t);
+  assert.deepEqual([...keys].sort(), ['bilder/a.png', 'bilder/b (1).png', 'bilder/jäger.png', 'z.jpg']);
+  const d = (p) => ({ pfad: p });
+  const m = ordneZu(keys, [d('P/alt/Bilder/a.png'), d('P/Bilder/a.png'), d('P/Anderes/a.png'), d('P/Bilder/Ja\u0308ger.png'), d('P/z.jpg'), d('P/fremd.png')], 'P/');
+  assert.deepEqual([...m].map(([k, v]) => [k, v.pfad]).sort(), [['bilder/a.png', 'P/Bilder/a.png'], ['bilder/jäger.png', 'P/Bilder/Ja\u0308ger.png'], ['z.jpg', 'P/z.jpg']]);
+  assert.equal(ordneZu(keys, [d('a.png')]).get('bilder/a.png').pfad, 'a.png', 'einzeln gewählte Dateien ohne Ordner');
+  const l = new Leser(t.tabellen[0], ansichtFuer(t.tabellen[0]));
+  const s = t.tabellen[0].saetze[0];
+  assert.equal(l.hauptbild(s, new Set(['bilder/b (1).png'])).name, 'b (1).png');
+  assert.equal(l.hauptbild(s, keys).feld, 'Bild');
+  assert.equal(l.hauptbild(s, new Set()), null);
 });
