@@ -43,7 +43,12 @@ Nach jeder Änderung an `app/` die `FASSUNG` in `app/sw.js` erhöhen, sonst beha
 | `app/js/bilder.js` | Bildverweise finden, Dateien zuordnen, Bilder verkleinern |
 | `app/js/speicher.js` | IndexedDB |
 | `app/js/app.js` | Oberfläche |
+| `app/js/count.js` | Zählskript von GoatCounter (unverändert von `https://gc.zgo.at/count.js`, ISC-Lizenz) |
 | `app/sw.js` | Offline-Start |
+
+## Besucherzählung
+
+Aufrufe zählt GoatCounter (`fdkcounter.goatcounter.com`). Das Skript liegt bewusst in der App, damit kein fremd geladener Code an die Datenbanken kommt. Übertragen werden Seitenpfad, Titel, Herkunftsseite und Bildschirmbreite. Ohne Netz und auf `localhost` wird nicht gezählt.
 
 ## Noch nicht enthalten
 

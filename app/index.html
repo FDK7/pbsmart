@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://fdkcounter.goatcounter.com; connect-src 'self' https://fdkcounter.goatcounter.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PBSmart">
@@ -25,6 +25,7 @@
     <p class="hinweis"><b>Ordner laden:</b> Wähle den Ordner, in dem die Datenbank liegt. Datenbank, neueste Änderungen und Bilder kommen dann zusammen. Auf dem iPhone geht das ab iOS 18.4. Unter Android legst du den Ordner am besten in „Dokumente“, denn „Download“ selbst lässt sich nicht auswählen.</p>
     <p class="hinweis"><b>Dateien laden:</b> Wähle die <b>.pb</b>-Datei und, falls vorhanden, die gleichnamige <b>.log</b>-Datei zusammen aus. Bilder kannst du danach genauso nachladen, sie gehören dann zur gerade geöffneten Datenbank.</p>
     <p class="hinweis">Zum Aktualisieren lädst du einfach erneut. Die App liest nur, dein Original bleibt unverändert. Deine Daten bleiben auf diesem Gerät.</p>
+    <p class="hinweis"><b>Zählung:</b> Aufrufe der App werden mit GoatCounter gezählt. Inhalte und Namen deiner Datenbanken werden dabei nicht übertragen.</p>
     <p class="hinweis" id="installieren-ios" hidden><b>Auf dem iPhone installieren:</b> In Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen. Lade die Datenbank erst danach in der installierten App, denn sie hat einen eigenen Speicher.</p>
     <p class="hinweis" id="installieren-android" hidden><b>Unter Android installieren:</b> In Chrome auf „⋮“ und dann „Zum Startbildschirm hinzufügen“ oder „App installieren“ tippen. Die App teilt sich den Speicher mit Chrome: Löschst du dort die Websitedaten, sind auch die geladenen Datenbanken weg.</p>
   </main>
@@ -70,5 +71,6 @@
 <div id="meldung" role="status" aria-live="polite" hidden></div>
 <noscript>PBSmart braucht JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>
+<script data-goatcounter="https://fdkcounter.goatcounter.com/count" async src="js/count.js"></script>
 </body>
 </html>
